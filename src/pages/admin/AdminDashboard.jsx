@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Package, ShoppingBag, Users, DollarSign, TrendingUp, Loader2, AlertCircle, Calendar, BarChart3 } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { Package, ShoppingBag, Users, DollarSign, TrendingUp, TrendingDown, Loader2, AlertCircle, Calendar, BarChart3, RefreshCw } from 'lucide-react';
 import { useAppContext } from '../../contexts/AppContext';
 
 function AdminDashboard() {
@@ -17,7 +17,32 @@ function AdminDashboard() {
     const [chartData, setChartData] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState(null);
-    const [timeRange, setTimeRange] = useState('7days'); // 7days, 30days, 90days
+    const [timeRange, setTimeRange] = useState('today');
+    const [currentDateTime, setCurrentDateTime] = useState(new Date());
+
+    // Update current time every second
+    useEffect(() => {
+        const timer = setInterval(() => {
+            setCurrentDateTime(new Date());
+        }, 1000);
+
+        return () => clearInterval(timer);
+    }, []);
+
+    // Format current date and time
+    const formattedDateTime = useMemo(() => {
+        const options = {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: false
+        };
+        return currentDateTime.toLocaleDateString('vi-VN', options);
+    }, [currentDateTime]);
 
     const getToken = () => localStorage.getItem("admin_token") || localStorage.getItem("staff_token");
 
@@ -26,31 +51,68 @@ function AdminDashboard() {
         const data = [];
         const today = new Date();
 
-        for (let i = days - 1; i >= 0; i--) {
-            const date = new Date(today);
-            date.setDate(date.getDate() - i);
-            const dateStr = date.toISOString().split('T')[0];
+        // If viewing today, show hourly data
+        if (days === 1) {
+            const currentHour = today.getHours();
 
-            // Count orders for this day
-            const dayOrders = orders.filter(order => {
-                const orderDate = new Date(order.createdAt);
-                return orderDate.toISOString().split('T')[0] === dateStr;
-            }).length;
+            for (let hour = 0; hour <= currentHour; hour++) {
+                const startTime = new Date(today);
+                startTime.setHours(hour, 0, 0, 0);
 
-            // Calculate revenue for this day
-            const dayRevenue = bills
-                .filter(bill => {
-                    if (bill.paymentStatus !== 'PAID') return false;
-                    const billDate = new Date(bill.issuedAt || bill.createdAt);
-                    return billDate.toISOString().split('T')[0] === dateStr;
-                })
-                .reduce((sum, bill) => sum + (bill.totalAmount || 0), 0);
+                const endTime = new Date(today);
+                endTime.setHours(hour, 59, 59, 999);
 
-            data.push({
-                date: date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }),
-                orders: dayOrders,
-                revenue: dayRevenue
-            });
+                // Count orders for this hour
+                const hourOrders = orders.filter(order => {
+                    const orderDate = new Date(order.createdAt);
+                    return orderDate >= startTime && orderDate <= endTime;
+                }).length;
+
+                // Calculate revenue for this hour
+                const hourRevenue = bills
+                    .filter(bill => {
+                        if (bill.paymentStatus !== 'PAID') return false;
+                        const billDate = new Date(bill.issuedAt || bill.createdAt);
+                        return billDate >= startTime && billDate <= endTime;
+                    })
+                    .reduce((sum, bill) => sum + (bill.totalAmount || 0), 0);
+
+                data.push({
+                    date: `${hour}:00`,
+                    fullDate: `${hour}:00 - ${hour}:59`,
+                    orders: hourOrders,
+                    revenue: hourRevenue
+                });
+            }
+        } else {
+            // Daily data for other ranges
+            for (let i = days - 1; i >= 0; i--) {
+                const date = new Date(today);
+                date.setDate(date.getDate() - i);
+                const dateStr = date.toISOString().split('T')[0];
+
+                // Count orders for this day
+                const dayOrders = orders.filter(order => {
+                    const orderDate = new Date(order.createdAt);
+                    return orderDate.toISOString().split('T')[0] === dateStr;
+                }).length;
+
+                // Calculate revenue for this day
+                const dayRevenue = bills
+                    .filter(bill => {
+                        if (bill.paymentStatus !== 'PAID') return false;
+                        const billDate = new Date(bill.issuedAt || bill.createdAt);
+                        return billDate.toISOString().split('T')[0] === dateStr;
+                    })
+                    .reduce((sum, bill) => sum + (bill.totalAmount || 0), 0);
+
+                data.push({
+                    date: date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }),
+                    fullDate: dateStr,
+                    orders: dayOrders,
+                    revenue: dayRevenue
+                });
+            }
         }
 
         setChartData(data);
@@ -96,7 +158,7 @@ function AdminDashboard() {
                     .reduce((sum, bill) => sum + (bill.totalAmount || 0), 0)
                 : 0;
 
-            // Process Users - CHỈ ĐÊM KHÁCH HÀNG (role = USER)
+            // Process Users - CHỈ ĐẾM KHÁCH HÀNG (role = USER)
             const users = usersRes.data?.data || usersRes.data || [];
             const customers = Array.isArray(users)
                 ? users.filter(user => user.role === 'USER' || !user.role)
@@ -104,9 +166,15 @@ function AdminDashboard() {
             const totalCustomers = customers.length;
 
             // Calculate changes based on time range
-            const daysAgo = timeRange === '7days' ? 7 : timeRange === '30days' ? 30 : 90;
+            const daysAgo = timeRange === 'today' ? 1 : timeRange === '7days' ? 7 : timeRange === '30days' ? 30 : 90;
             const compareDate = new Date();
-            compareDate.setDate(compareDate.getDate() - daysAgo);
+
+            if (timeRange === 'today') {
+                // Set to start of today
+                compareDate.setHours(0, 0, 0, 0);
+            } else {
+                compareDate.setDate(compareDate.getDate() - daysAgo);
+            }
 
             // Count new orders
             const newOrders = orders.filter(order => {
@@ -131,11 +199,20 @@ function AdminDashboard() {
                 .reduce((sum, bill) => sum + (bill.totalAmount || 0), 0);
 
             const previousDate = new Date();
-            previousDate.setDate(previousDate.getDate() - (daysAgo * 2));
+            if (timeRange === 'today') {
+                // Compare with yesterday
+                previousDate.setDate(previousDate.getDate() - 1);
+                previousDate.setHours(0, 0, 0, 0);
+            } else {
+                previousDate.setDate(previousDate.getDate() - (daysAgo * 2));
+            }
+
+            const previousEndDate = new Date(compareDate);
+
             const previousRevenue = bills
                 .filter(bill => {
                     const billDate = new Date(bill.issuedAt || bill.createdAt);
-                    return bill.paymentStatus === 'PAID' && billDate >= previousDate && billDate < compareDate;
+                    return bill.paymentStatus === 'PAID' && billDate >= previousDate && billDate < previousEndDate;
                 })
                 .reduce((sum, bill) => sum + (bill.totalAmount || 0), 0);
 
@@ -178,46 +255,58 @@ function AdminDashboard() {
         } else if (amount >= 1000) {
             return (amount / 1000).toFixed(1) + 'K';
         }
-        return amount.toString();
+        return amount.toLocaleString('vi-VN');
     };
 
-    const dashboardStats = [
+    const dashboardStats = useMemo(() => [
         {
             title: 'Tổng Sản Phẩm',
-            value: stats.totalProducts.toString(),
+            value: stats.totalProducts.toLocaleString('vi-VN'),
             icon: <Package className="w-8 h-8" />,
             color: 'bg-blue-500',
-            change: `+${stats.productChange}%`
+            colorLight: 'bg-blue-500/10',
+            borderColor: 'border-blue-500/50',
+            change: stats.productChange,
+            description: 'Sản phẩm trong kho'
         },
         {
             title: 'Đơn Hàng',
-            value: stats.totalOrders.toString(),
+            value: stats.totalOrders.toLocaleString('vi-VN'),
             icon: <ShoppingBag className="w-8 h-8" />,
             color: 'bg-green-500',
-            change: `+${stats.orderChange}%`
+            colorLight: 'bg-green-500/10',
+            borderColor: 'border-green-500/50',
+            change: stats.orderChange,
+            description: `+${stats.orderChange}% so với kỳ trước`
         },
         {
             title: 'Khách Hàng',
-            value: stats.totalCustomers.toString(),
+            value: stats.totalCustomers.toLocaleString('vi-VN'),
             icon: <Users className="w-8 h-8" />,
             color: 'bg-purple-500',
-            change: `+${stats.customerChange}%`
+            colorLight: 'bg-purple-500/10',
+            borderColor: 'border-purple-500/50',
+            change: stats.customerChange,
+            description: `+${stats.customerChange}% khách hàng mới`
         },
         {
             title: 'Doanh Thu',
             value: formatCurrency(stats.totalRevenue) + 'đ',
             icon: <DollarSign className="w-8 h-8" />,
             color: 'bg-amber-500',
-            change: `${stats.revenueChange >= 0 ? '+' : ''}${stats.revenueChange}%`
+            colorLight: 'bg-amber-500/10',
+            borderColor: 'border-amber-500/50',
+            change: stats.revenueChange,
+            description: `${stats.revenueChange >= 0 ? '+' : ''}${stats.revenueChange}% thay đổi`
         }
-    ];
+    ], [stats]);
 
     if (isLoading) {
         return (
-            <div className="p-6 flex items-center justify-center min-h-[400px]">
+            <div className="p-6 flex items-center justify-center min-h-screen">
                 <div className="text-center">
-                    <Loader2 className="w-12 h-12 text-amber-500 animate-spin mx-auto mb-4" />
-                    <p className="text-gray-400">Đang tải dữ liệu...</p>
+                    <Loader2 className="w-16 h-16 text-amber-500 animate-spin mx-auto mb-4" />
+                    <p className="text-gray-400 text-lg">Đang tải dữ liệu dashboard...</p>
                 </div>
             </div>
         );
@@ -226,15 +315,16 @@ function AdminDashboard() {
     if (error) {
         return (
             <div className="p-6">
-                <div className="bg-red-900 bg-opacity-30 border border-red-500 rounded-lg p-6 flex items-start gap-4">
+                <div className="bg-red-900/20 border border-red-500/50 rounded-xl p-6 flex items-start gap-4 backdrop-blur-sm">
                     <AlertCircle className="w-6 h-6 text-red-500 flex-shrink-0 mt-1" />
-                    <div>
-                        <h3 className="text-red-400 font-semibold mb-2">Không thể tải dữ liệu</h3>
+                    <div className="flex-1">
+                        <h3 className="text-red-400 font-semibold mb-2 text-lg">Không thể tải dữ liệu</h3>
                         <p className="text-gray-300 mb-4">{error}</p>
                         <button
                             onClick={fetchDashboardStats}
-                            className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-colors"
+                            className="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg transition-all duration-200 font-medium flex items-center gap-2"
                         >
+                            <RefreshCw className="w-4 h-4" />
                             Thử lại
                         </button>
                     </div>
@@ -248,50 +338,71 @@ function AdminDashboard() {
     const maxRevenue = Math.max(...chartData.map(d => d.revenue), 1);
 
     return (
-        <div className="p-6">
-            <div className="mb-8 flex items-center justify-between">
-                <div>
-                    <h1 className="text-3xl font-bold text-white mb-2">Bảng Điều Khiển</h1>
-                    <p className="text-gray-400">Chào mừng trở lại! Đây là tổng quan hệ thống của bạn.</p>
-                </div>
-                <div className="flex gap-3">
-                    <select
-                        value={timeRange}
-                        onChange={(e) => setTimeRange(e.target.value)}
-                        className="bg-gray-700 text-white px-4 py-2 rounded-lg border border-gray-600 focus:border-amber-500 outline-none"
-                    >
-                        <option value="7days">7 ngày</option>
-                        <option value="30days">30 ngày</option>
-                        <option value="90days">90 ngày</option>
-                    </select>
-                    <button
-                        onClick={fetchDashboardStats}
-                        disabled={isLoading}
-                        className="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-lg transition-colors flex items-center gap-2"
-                    >
-                        <TrendingUp className="w-4 h-4" />
-                        Làm mới
-                    </button>
+        <div className="p-6 min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
+            {/* Header Section with Date/Time */}
+            <div className="mb-8">
+                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                    <div>
+                        <h1 className="text-4xl font-bold text-white mb-2 bg-gradient-to-r from-amber-400 to-amber-600 bg-clip-text text-transparent">
+                            Bảng Điều Khiển
+                        </h1>
+                        <p className="text-gray-400 text-lg">Chào mừng trở lại! Đây là tổng quan hệ thống của bạn.</p>
+
+                        {/* Current Date and Time */}
+                        <div className="mt-4 flex items-center gap-2 text-gray-300">
+                            <Calendar className="w-5 h-5 text-amber-500" />
+                            <span className="font-medium">{formattedDateTime}</span>
+                        </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-3">
+                        <select
+                            value={timeRange}
+                            onChange={(e) => setTimeRange(e.target.value)}
+                            className="bg-gray-800 text-white px-4 py-2.5 rounded-lg border border-gray-600 focus:border-amber-500 outline-none transition-all duration-200 hover:bg-gray-700 cursor-pointer"
+                        >
+                            <option value="today">📅 Hôm nay</option>
+                            <option value="7days">📅 7 ngày</option>
+                            <option value="30days">📅 30 ngày</option>
+                            <option value="90days">📅 90 ngày</option>
+                        </select>
+                        <button
+                            onClick={fetchDashboardStats}
+                            disabled={isLoading}
+                            className="bg-amber-600 hover:bg-amber-700 disabled:bg-gray-700 disabled:cursor-not-allowed text-white px-6 py-2.5 rounded-lg transition-all duration-200 flex items-center gap-2 font-medium shadow-lg hover:shadow-amber-500/20"
+                        >
+                            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+                            Làm mới
+                        </button>
+                    </div>
                 </div>
             </div>
 
             {/* Stats Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
                 {dashboardStats.map((stat, index) => (
-                    <div key={index} className="bg-gray-800 rounded-lg p-6 border border-gray-700 hover:border-amber-500 transition-colors">
+                    <div
+                        key={index}
+                        className={`bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 border ${stat.borderColor} hover:border-opacity-100 transition-all duration-300 hover:scale-105 hover:shadow-xl group`}
+                        style={{ animationDelay: `${index * 100}ms` }}
+                    >
                         <div className="flex items-center justify-between mb-4">
-                            <div className={`${stat.color} p-3 rounded-lg text-white`}>
+                            <div className={`${stat.colorLight} ${stat.color} bg-opacity-20 p-3 rounded-xl text-white transition-transform duration-300 group-hover:scale-110`}>
                                 {stat.icon}
                             </div>
-                            <span className={`${parseFloat(stat.change) >= 0 ? 'text-green-400' : 'text-red-400'
-                                } text-sm font-semibold flex items-center gap-1`}>
-                                <TrendingUp className={`w-4 h-4 ${parseFloat(stat.change) < 0 ? 'rotate-180' : ''
-                                    }`} />
-                                {stat.change}
-                            </span>
+                            <div className={`flex items-center gap-1 ${parseFloat(stat.change) >= 0 ? 'text-green-400' : 'text-red-400'
+                                } font-semibold text-sm`}>
+                                {parseFloat(stat.change) >= 0 ? (
+                                    <TrendingUp className="w-4 h-4" />
+                                ) : (
+                                    <TrendingDown className="w-4 h-4" />
+                                )}
+                                {Math.abs(stat.change)}%
+                            </div>
                         </div>
-                        <div className="text-gray-400 text-sm mb-1">{stat.title}</div>
-                        <div className="text-white text-2xl font-bold">{stat.value}</div>
+                        <div className="text-gray-400 text-sm mb-2 font-medium">{stat.title}</div>
+                        <div className="text-white text-3xl font-bold mb-2">{stat.value}</div>
+                        <div className="text-gray-500 text-xs">{stat.description}</div>
                     </div>
                 ))}
             </div>
@@ -299,11 +410,13 @@ function AdminDashboard() {
             {/* Charts Section */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
                 {/* Orders Chart */}
-                <div className="bg-gray-800 rounded-lg p-6 border border-gray-700">
+                <div className="bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 border border-gray-700 hover:border-green-500/50 transition-all duration-300">
                     <div className="flex items-center justify-between mb-6">
                         <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                            <ShoppingBag className="w-5 h-5 text-green-500" />
-                            Đơn hàng theo ngày
+                            <div className="bg-green-500/20 p-2 rounded-lg">
+                                <ShoppingBag className="w-5 h-5 text-green-500" />
+                            </div>
+                            Đơn hàng theo {timeRange === 'today' ? 'giờ' : 'ngày'}
                         </h2>
                         <BarChart3 className="w-5 h-5 text-gray-400" />
                     </div>
@@ -312,42 +425,48 @@ function AdminDashboard() {
                             <div key={index} className="flex-1 flex flex-col items-center gap-2">
                                 <div className="relative group flex-1 w-full flex items-end">
                                     <div
-                                        className="w-full bg-green-500 rounded-t-lg transition-all duration-300 hover:bg-green-400 cursor-pointer"
-                                        style={{ height: `${(data.orders / maxOrders) * 100}%` }}
+                                        className="w-full bg-gradient-to-t from-green-600 to-green-400 rounded-t-lg transition-all duration-500 hover:from-green-500 hover:to-green-300 cursor-pointer shadow-lg hover:shadow-green-500/50"
+                                        style={{
+                                            height: `${(data.orders / maxOrders) * 100}%`,
+                                            minHeight: data.orders > 0 ? '8px' : '0px'
+                                        }}
                                     >
                                         {/* Tooltip */}
-                                        <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 hidden group-hover:block">
-                                            <div className="bg-gray-900 text-white text-xs rounded py-1 px-2 whitespace-nowrap">
-                                                {data.orders} đơn
+                                        <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 hidden group-hover:block z-10">
+                                            <div className="bg-gray-900 text-white text-xs rounded-lg py-2 px-3 whitespace-nowrap shadow-xl border border-gray-700">
+                                                <div className="font-semibold">{data.orders} đơn hàng</div>
+                                                <div className="text-gray-400">{data.fullDate}</div>
                                             </div>
                                         </div>
                                     </div>
                                 </div>
-                                <span className="text-gray-400 text-xs">{data.date}</span>
+                                <span className="text-gray-400 text-xs font-medium">{data.date}</span>
                             </div>
                         ))}
                     </div>
                 </div>
 
                 {/* Revenue Chart */}
-                <div className="bg-gray-800 rounded-lg p-6 border border-gray-700">
+                <div className="bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 border border-gray-700 hover:border-amber-500/50 transition-all duration-300">
                     <div className="flex items-center justify-between mb-6">
                         <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                            <DollarSign className="w-5 h-5 text-amber-500" />
-                            Doanh thu theo ngày
+                            <div className="bg-amber-500/20 p-2 rounded-lg">
+                                <DollarSign className="w-5 h-5 text-amber-500" />
+                            </div>
+                            Doanh thu theo {timeRange === 'today' ? 'giờ' : 'ngày'}
                         </h2>
                         <Calendar className="w-5 h-5 text-gray-400" />
                     </div>
                     <div className="h-64 relative">
                         {/* Y-axis labels */}
-                        <div className="absolute left-0 top-0 bottom-8 flex flex-col justify-between text-gray-400 text-xs">
+                        <div className="absolute left-0 top-0 bottom-8 flex flex-col justify-between text-gray-400 text-xs font-medium">
                             <span>{formatCurrency(maxRevenue)}đ</span>
                             <span>{formatCurrency(maxRevenue * 0.5)}đ</span>
                             <span>0đ</span>
                         </div>
 
                         {/* Chart area */}
-                        <div className="ml-12 h-full flex items-end justify-between gap-1">
+                        <div className="ml-16 h-full flex items-end justify-between gap-1">
                             {chartData.map((data, index) => {
                                 const height = (data.revenue / maxRevenue) * 100;
                                 const prevHeight = index > 0 ? (chartData[index - 1].revenue / maxRevenue) * 100 : height;
@@ -357,13 +476,14 @@ function AdminDashboard() {
                                         {/* Line point */}
                                         <div className="flex-1 relative">
                                             <div
-                                                className="absolute bottom-0 left-1/2 transform -translate-x-1/2 w-2 h-2 bg-amber-500 rounded-full group cursor-pointer"
+                                                className="absolute bottom-0 left-1/2 transform -translate-x-1/2 w-3 h-3 bg-amber-500 rounded-full group cursor-pointer shadow-lg hover:shadow-amber-500/50 hover:scale-150 transition-all duration-200 border-2 border-gray-800"
                                                 style={{ bottom: `${height}%` }}
                                             >
                                                 {/* Tooltip */}
-                                                <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 hidden group-hover:block z-10">
-                                                    <div className="bg-gray-900 text-white text-xs rounded py-1 px-2 whitespace-nowrap">
-                                                        {formatCurrency(data.revenue)}đ
+                                                <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-3 hidden group-hover:block z-10">
+                                                    <div className="bg-gray-900 text-white text-xs rounded-lg py-2 px-3 whitespace-nowrap shadow-xl border border-gray-700">
+                                                        <div className="font-semibold text-amber-400">{formatCurrency(data.revenue)}đ</div>
+                                                        <div className="text-gray-400">{data.fullDate}</div>
                                                     </div>
                                                 </div>
                                             </div>
@@ -371,20 +491,27 @@ function AdminDashboard() {
                                             {/* Line segment */}
                                             {index > 0 && (
                                                 <svg className="absolute inset-0 w-full h-full pointer-events-none">
+                                                    <defs>
+                                                        <linearGradient id={`gradient-${index}`} x1="0%" y1="0%" x2="100%" y2="0%">
+                                                            <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.5" />
+                                                            <stop offset="100%" stopColor="#F59E0B" stopOpacity="1" />
+                                                        </linearGradient>
+                                                    </defs>
                                                     <line
                                                         x1="0"
                                                         y1={`${100 - prevHeight}%`}
                                                         x2="100%"
                                                         y2={`${100 - height}%`}
-                                                        stroke="#F59E0B"
-                                                        strokeWidth="2"
+                                                        stroke={`url(#gradient-${index})`}
+                                                        strokeWidth="3"
+                                                        strokeLinecap="round"
                                                     />
                                                 </svg>
                                             )}
                                         </div>
 
                                         {/* Date label */}
-                                        <span className="text-gray-400 text-xs text-center mt-2">
+                                        <span className="text-gray-400 text-xs text-center mt-2 font-medium">
                                             {data.date}
                                         </span>
                                     </div>
@@ -396,19 +523,19 @@ function AdminDashboard() {
             </div>
 
             {/* Additional Info */}
-            <div className="bg-gray-800 rounded-lg p-4 border border-gray-700">
-                <div className="flex items-start gap-3">
-                    <div className="bg-amber-500 bg-opacity-20 p-2 rounded-lg">
-                        <TrendingUp className="w-5 h-5 text-amber-500" />
+            <div className="bg-gradient-to-r from-amber-900/20 to-amber-800/20 rounded-xl p-6 border border-amber-500/30 backdrop-blur-sm">
+                <div className="flex items-start gap-4">
+                    <div className="bg-amber-500/20 p-3 rounded-xl">
+                        <TrendingUp className="w-6 h-6 text-amber-500" />
                     </div>
                     <div className="flex-1">
-                        <p className="text-white font-semibold mb-1">Thống kê chi tiết</p>
-                        <p className="text-gray-400 text-sm">
-                            👥 Khách hàng: Chỉ tính người dùng đã đăng ký |
-                            💰 Doanh thu: Chỉ tính hóa đơn đã thanh toán (PAID) |
-                            📈 % thay đổi: So với khoảng thời gian tương ứng trước đó |
-                            🔄 Biểu đồ cập nhật theo khoảng thời gian đã chọn
-                        </p>
+                        <p className="text-white font-semibold mb-2 text-lg">📊 Thống kê chi tiết</p>
+                        <div className="text-gray-300 text-sm space-y-1">
+                            <p>👥 <span className="font-medium">Khách hàng:</span> Chỉ tính người dùng có role USER đã đăng ký</p>
+                            <p>💰 <span className="font-medium">Doanh thu:</span> Chỉ tính hóa đơn đã thanh toán (PAID)</p>
+                            <p>📈 <span className="font-medium">% thay đổi:</span> So với khoảng thời gian tương ứng trước đó</p>
+                            <p>🔄 <span className="font-medium">Biểu đồ:</span> Cập nhật theo khoảng thời gian đã chọn ({timeRange === 'today' ? 'Hôm nay' : timeRange === '7days' ? '7 ngày' : timeRange === '30days' ? '30 ngày' : '90 ngày'})</p>
+                        </div>
                     </div>
                 </div>
             </div>

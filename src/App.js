@@ -8,6 +8,7 @@ import Header from './components/Header';
 import StaffPage from './pages/staff/StaffPage';
 import StaffLoginPage from './pages/staff/StaffLoginPage';
 import StaffRegister from './pages/staff/StaffRegister';
+import StaffTableManagement from './pages/staff/StaffTableManagement';
 
 // Import User Pages
 import HomePage from './pages/HomePage';
@@ -170,6 +171,15 @@ function App() {
               <Header />
               <UserAuthPage />
             </>
+          }
+        />
+
+        <Route
+          path="/staff/tables"
+          element={
+            <ProtectedStaffRoute>
+              <StaffTableManagement />
+            </ProtectedStaffRoute>
           }
         />
 

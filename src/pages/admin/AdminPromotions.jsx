@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Plus, Edit, Trash2, X, Tag, Package, Percent, ChevronDown } from 'lucide-react';
+import {
+    Search, Plus, Edit, Trash2, X, Tag, Package, Percent,
+    ChevronDown, Calendar, Clock, Zap, TrendingUp, AlertCircle,
+    CheckCircle, XCircle, Sparkles, Gift, Image
+} from 'lucide-react';
 import { promotionAPI, productAPI } from '../../services/api';
 import { authAPI } from '../../services/authAPI';
 
@@ -233,6 +237,11 @@ function AdminPromotions() {
         return prod ? prod.name : 'N/A';
     };
 
+    const getProductImage = (id) => {
+        const prod = products.find(p => p.id === id);
+        return prod ? prod.imageUrl : 'https://via.placeholder.com/100';
+    };
+
     const filteredPromotions = promotions.filter(p => {
         const matchSearch = p.name?.toLowerCase().includes(searchTerm.toLowerCase());
         const matchStatus = statusFilter === 'Tất cả' ||
@@ -254,63 +263,117 @@ function AdminPromotions() {
         totalProducts: promotionProducts.length
     };
 
-    if (loading) return <div className="p-6 text-gray-400">Đang tải dữ liệu...</div>;
+    // Kiểm tra promotion có đang active không
+    const isPromotionActive = (promo) => {
+        if (!promo.isActive) return false;
+        const now = new Date();
+        const start = promo.startDate ? new Date(promo.startDate) : null;
+        const end = promo.endDate ? new Date(promo.endDate) : null;
+
+        if (start && now < start) return false;
+        if (end && now > end) return false;
+        return true;
+    };
+
+    if (loading) {
+        return (
+            <div className="flex items-center justify-center min-h-screen">
+                <div className="text-center">
+                    <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-amber-500 mx-auto mb-4"></div>
+                    <p className="text-gray-400 text-lg">Đang tải dữ liệu...</p>
+                </div>
+            </div>
+        );
+    }
 
     return (
-        <div className="p-6">
-            <div className="mb-8 flex justify-between items-center">
-                <div>
-                    <h1 className="text-3xl font-bold text-white mb-2">Quản Lý Khuyến Mãi</h1>
-                    <p className="text-gray-400">Quản lý chương trình khuyến mãi và sản phẩm giảm giá</p>
+        <div className="p-6 bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 min-h-screen">
+            {/* Header */}
+            <div className="mb-8">
+                <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+                    <div>
+                        <div className="flex items-center gap-3 mb-2">
+                            <div className="bg-gradient-to-r from-amber-500 to-orange-500 p-3 rounded-xl shadow-lg">
+                                <Gift className="w-8 h-8 text-white" />
+                            </div>
+                            <div>
+                                <h1 className="text-4xl font-black text-white">Quản Lý Khuyến Mãi</h1>
+                                <p className="text-gray-400 mt-1">Quản lý chương trình khuyến mãi & sản phẩm giảm giá tự động</p>
+                            </div>
+                        </div>
+                    </div>
+                    <button
+                        onClick={() => {
+                            resetForm();
+                            setShowModal(true);
+                        }}
+                        className="flex items-center gap-2 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white px-6 py-3 rounded-xl font-bold transition-all hover:scale-105 shadow-xl"
+                    >
+                        <Plus className="w-5 h-5" />
+                        {activeTab === 'promotions' ? 'Tạo Khuyến Mãi' : 'Thêm Sản Phẩm'}
+                    </button>
                 </div>
-                <button
-                    onClick={() => {
-                        resetForm();
-                        setShowModal(true);
-                    }}
-                    className="flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white px-6 py-3 rounded-lg font-semibold transition-colors"
-                >
-                    <Plus className="w-5 h-5" />
-                    {activeTab === 'promotions' ? 'Thêm Khuyến Mãi' : 'Thêm Sản Phẩm'}
-                </button>
             </div>
 
-            {/* Stats */}
-            <div className="grid grid-cols-3 gap-4 mb-6">
-                <div className="bg-gray-800 border border-gray-700 rounded-lg p-4">
-                    <div className="text-gray-400 text-sm mb-1">Tổng khuyến mãi</div>
-                    <div className="text-2xl font-bold text-white">{stats.totalPromotions}</div>
+            {/* Stats Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <div className="bg-gradient-to-br from-blue-500/10 to-cyan-500/10 border-2 border-blue-500/30 rounded-2xl p-6 relative overflow-hidden">
+                    <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-3xl"></div>
+                    <div className="relative z-10">
+                        <div className="flex items-center justify-between mb-3">
+                            <Tag className="w-8 h-8 text-blue-400" />
+                            <TrendingUp className="w-6 h-6 text-blue-400" />
+                        </div>
+                        <div className="text-3xl font-black text-white mb-1">{stats.totalPromotions}</div>
+                        <div className="text-blue-300 text-sm font-semibold">Tổng Khuyến Mãi</div>
+                    </div>
                 </div>
-                <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4">
-                    <div className="text-green-400 text-sm mb-1">Đang hoạt động</div>
-                    <div className="text-2xl font-bold text-green-400">{stats.activePromotions}</div>
+
+                <div className="bg-gradient-to-br from-green-500/10 to-emerald-500/10 border-2 border-green-500/30 rounded-2xl p-6 relative overflow-hidden">
+                    <div className="absolute top-0 right-0 w-32 h-32 bg-green-500/10 rounded-full blur-3xl"></div>
+                    <div className="relative z-10">
+                        <div className="flex items-center justify-between mb-3">
+                            <Zap className="w-8 h-8 text-green-400" />
+                            <CheckCircle className="w-6 h-6 text-green-400" />
+                        </div>
+                        <div className="text-3xl font-black text-white mb-1">{stats.activePromotions}</div>
+                        <div className="text-green-300 text-sm font-semibold">Đang Hoạt Động</div>
+                    </div>
                 </div>
-                <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4">
-                    <div className="text-amber-400 text-sm mb-1">Sản phẩm giảm giá</div>
-                    <div className="text-2xl font-bold text-amber-400">{stats.totalProducts}</div>
+
+                <div className="bg-gradient-to-br from-amber-500/10 to-orange-500/10 border-2 border-amber-500/30 rounded-2xl p-6 relative overflow-hidden">
+                    <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/10 rounded-full blur-3xl"></div>
+                    <div className="relative z-10">
+                        <div className="flex items-center justify-between mb-3">
+                            <Package className="w-8 h-8 text-amber-400" />
+                            <Sparkles className="w-6 h-6 text-amber-400" />
+                        </div>
+                        <div className="text-3xl font-black text-white mb-1">{stats.totalProducts}</div>
+                        <div className="text-amber-300 text-sm font-semibold">Sản Phẩm Giảm Giá</div>
+                    </div>
                 </div>
             </div>
 
             {/* Tabs */}
-            <div className="flex gap-2 mb-6">
+            <div className="flex gap-3 mb-6">
                 <button
                     onClick={() => setActiveTab('promotions')}
-                    className={`px-6 py-3 rounded-lg font-semibold transition-colors ${activeTab === 'promotions'
-                        ? 'bg-amber-600 text-white'
-                        : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
+                    className={`flex items-center gap-3 px-6 py-4 rounded-xl font-bold transition-all ${activeTab === 'promotions'
+                        ? 'bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-xl scale-105'
+                        : 'bg-gray-800 text-gray-400 hover:bg-gray-700 hover:text-white border border-gray-700'
                         }`}
                 >
-                    <Tag className="w-5 h-5 inline mr-2" />
+                    <Tag className="w-5 h-5" />
                     Khuyến Mãi
                 </button>
                 <button
                     onClick={() => setActiveTab('products')}
-                    className={`px-6 py-3 rounded-lg font-semibold transition-colors ${activeTab === 'products'
-                        ? 'bg-amber-600 text-white'
-                        : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
+                    className={`flex items-center gap-3 px-6 py-4 rounded-xl font-bold transition-all ${activeTab === 'products'
+                        ? 'bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-xl scale-105'
+                        : 'bg-gray-800 text-gray-400 hover:bg-gray-700 hover:text-white border border-gray-700'
                         }`}
                 >
-                    <Package className="w-5 h-5 inline mr-2" />
+                    <Package className="w-5 h-5" />
                     Sản Phẩm Giảm Giá
                 </button>
             </div>
@@ -318,207 +381,249 @@ function AdminPromotions() {
             {/* Search & Filter */}
             <div className="flex flex-col md:flex-row gap-4 mb-6">
                 <div className="flex-1 relative">
-                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                    <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
                     <input
                         type="text"
                         placeholder={activeTab === 'promotions' ? 'Tìm khuyến mãi...' : 'Tìm sản phẩm...'}
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full bg-gray-800 text-white pl-12 pr-4 py-3 rounded-lg border border-gray-700 focus:border-amber-500 outline-none"
+                        className="w-full bg-gray-800 text-white pl-12 pr-4 py-4 rounded-xl border-2 border-gray-700 focus:border-amber-500 outline-none"
                     />
                 </div>
                 {activeTab === 'promotions' && (
                     <select
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
-                        className="bg-gray-800 text-white px-4 py-3 rounded-lg border border-gray-700 focus:border-amber-500 outline-none"
+                        className="bg-gray-800 text-white px-6 py-4 rounded-xl border-2 border-gray-700 focus:border-amber-500 outline-none font-semibold"
                     >
-                        <option value="Tất cả">Tất cả</option>
-                        <option value="Hoạt động">Hoạt động</option>
-                        <option value="Không hoạt động">Không hoạt động</option>
+                        <option value="Tất cả">📋 Tất cả</option>
+                        <option value="Hoạt động">✅ Hoạt động</option>
+                        <option value="Không hoạt động">❌ Không hoạt động</option>
                     </select>
                 )}
             </div>
 
-            {/* Table */}
-            <div className="bg-gray-800 rounded-lg border border-gray-700 overflow-hidden">
-                <div className="overflow-x-auto">
-                    {activeTab === 'promotions' ? (
-                        <table className="w-full">
-                            <thead className="bg-gray-900">
-                                <tr>
-                                    <th className="px-6 py-4 text-left text-white font-semibold">Tên khuyến mãi</th>
-                                    <th className="px-6 py-4 text-left text-white font-semibold">Giảm giá</th>
-                                    <th className="px-6 py-4 text-left text-white font-semibold">Thời gian</th>
-                                    <th className="px-6 py-4 text-left text-white font-semibold">Trạng thái</th>
-                                    <th className="px-6 py-4 text-center text-white font-semibold">Thao tác</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-700">
-                                {filteredPromotions.length === 0 ? (
-                                    <tr>
-                                        <td colSpan="5" className="px-6 py-12 text-center text-gray-400">
-                                            Không tìm thấy khuyến mãi nào
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    filteredPromotions.map((promo) => (
-                                        <tr key={promo.id} className="hover:bg-gray-700/50 transition-colors">
-                                            <td className="px-6 py-4">
-                                                <div className="flex items-center gap-3">
-                                                    <Tag className="w-5 h-5 text-amber-500" />
-                                                    <div className="text-white font-medium">{promo.name}</div>
+            {/* Table/Grid */}
+            <div className="bg-gray-800 rounded-2xl border-2 border-gray-700 overflow-hidden shadow-2xl">
+                {activeTab === 'promotions' ? (
+                    /* PROMOTIONS TAB */
+                    <div className="overflow-x-auto">
+                        {filteredPromotions.length === 0 ? (
+                            <div className="p-16 text-center">
+                                <AlertCircle className="w-20 h-20 text-gray-600 mx-auto mb-4" />
+                                <p className="text-gray-400 text-lg">Không tìm thấy khuyến mãi nào</p>
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 p-6">
+                                {filteredPromotions.map((promo, index) => {
+                                    const active = isPromotionActive(promo);
+                                    return (
+                                        <div
+                                            key={promo.id}
+                                            className={`bg-gradient-to-br from-gray-900 to-gray-800 rounded-xl p-6 border-2 transition-all hover:scale-105 hover:shadow-2xl ${active
+                                                ? 'border-green-500/50 hover:border-green-500'
+                                                : 'border-gray-700 hover:border-gray-600'
+                                                }`}
+                                            style={{
+                                                animation: `fadeInUp 0.5s ease-out ${index * 0.1}s both`
+                                            }}
+                                        >
+                                            {/* Header */}
+                                            <div className="flex items-start justify-between mb-4">
+                                                <div className="flex items-center gap-3 flex-1">
+                                                    <div className={`p-3 rounded-xl ${active
+                                                        ? 'bg-gradient-to-r from-green-500 to-emerald-500'
+                                                        : 'bg-gray-700'
+                                                        }`}>
+                                                        <Tag className="w-6 h-6 text-white" />
+                                                    </div>
+                                                    <div className="flex-1">
+                                                        <h3 className="text-white font-bold text-lg mb-1">{promo.name}</h3>
+                                                        <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold ${active
+                                                            ? 'bg-green-500/20 text-green-400 border border-green-500/30'
+                                                            : 'bg-gray-500/20 text-gray-400 border border-gray-600/30'
+                                                            }`}>
+                                                            {active ? (
+                                                                <><CheckCircle className="w-3 h-3" /> Đang hoạt động</>
+                                                            ) : (
+                                                                <><XCircle className="w-3 h-3" /> Không hoạt động</>
+                                                            )}
+                                                        </span>
+                                                    </div>
                                                 </div>
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <div className="text-white">
-                                                    {promo.discountPercentage && (
-                                                        <div className="flex items-center gap-1 text-green-400">
-                                                            <Percent className="w-4 h-4" />
-                                                            {promo.discountPercentage}%
-                                                        </div>
-                                                    )}
-                                                    {promo.discountAmount && (
-                                                        <div className="text-amber-500">
-                                                            -{promo.discountAmount.toLocaleString('vi-VN')}đ
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-4 text-gray-300 text-sm">
-                                                <div>
-                                                    {promo.startDate && new Date(promo.startDate).toLocaleDateString('vi-VN')}
-                                                </div>
-                                                <div>
-                                                    → {promo.endDate && new Date(promo.endDate).toLocaleDateString('vi-VN')}
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <span className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${promo.isActive
-                                                    ? 'bg-green-500/20 text-green-400'
-                                                    : 'bg-gray-500/20 text-gray-400'
-                                                    }`}>
-                                                    {promo.isActive ? 'Hoạt động' : 'Không hoạt động'}
-                                                </span>
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <div className="flex items-center justify-center gap-2">
+                                                <div className="flex gap-2">
                                                     <button
                                                         onClick={() => handleEdit(promo)}
-                                                        className="p-2 bg-blue-600 hover:bg-blue-700 text-white rounded transition-colors"
-                                                        title="Sửa"
+                                                        className="p-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-all hover:scale-110"
                                                     >
-                                                        <Edit className="w-4 h-4" />
+                                                        <Edit className="w-5 h-5" />
                                                     </button>
                                                     <button
                                                         onClick={() => handleDelete(promo.id)}
-                                                        className="p-2 bg-red-600 hover:bg-red-700 text-white rounded transition-colors"
-                                                        title="Xóa"
+                                                        className="p-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-all hover:scale-110"
                                                     >
-                                                        <Trash2 className="w-4 h-4" />
+                                                        <Trash2 className="w-5 h-5" />
                                                     </button>
                                                 </div>
-                                            </td>
-                                        </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                    ) : (
-                        <table className="w-full">
-                            <thead className="bg-gray-900">
-                                <tr>
-                                    <th className="px-6 py-4 text-left text-white font-semibold">Khuyến mãi</th>
-                                    <th className="px-6 py-4 text-left text-white font-semibold">Sản phẩm</th>
-                                    <th className="px-6 py-4 text-left text-white font-semibold">Giảm giá</th>
-                                    <th className="px-6 py-4 text-center text-white font-semibold">Thao tác</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-700">
-                                {filteredPromotionProducts.length === 0 ? (
-                                    <tr>
-                                        <td colSpan="4" className="px-6 py-12 text-center text-gray-400">
-                                            Chưa có sản phẩm giảm giá nào
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    filteredPromotionProducts.map((pp) => (
-                                        <tr key={pp.id} className="hover:bg-gray-700/50 transition-colors">
-                                            <td className="px-6 py-4">
-                                                <div className="flex items-center gap-2 text-amber-400">
-                                                    <Tag className="w-4 h-4" />
-                                                    {getPromotionName(pp.promotionId)}
+                                            </div>
+
+                                            {/* Discount Info */}
+                                            <div className="bg-gray-900/50 rounded-lg p-4 mb-4 border border-gray-700">
+                                                <div className="text-gray-400 text-sm mb-2">Mức giảm giá:</div>
+                                                {promo.discountPercentage && (
+                                                    <div className="flex items-center gap-2 text-green-400 text-2xl font-black">
+                                                        <Percent className="w-6 h-6" />
+                                                        {promo.discountPercentage}%
+                                                    </div>
+                                                )}
+                                                {promo.discountAmount && (
+                                                    <div className="text-amber-400 text-2xl font-black">
+                                                        -{promo.discountAmount.toLocaleString('vi-VN')}đ
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            {/* Time Info */}
+                                            <div className="grid grid-cols-2 gap-3">
+                                                <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-3">
+                                                    <div className="flex items-center gap-2 text-blue-400 text-xs mb-1">
+                                                        <Calendar className="w-4 h-4" />
+                                                        Bắt đầu
+                                                    </div>
+                                                    <div className="text-white text-sm font-semibold">
+                                                        {promo.startDate ? new Date(promo.startDate).toLocaleDateString('vi-VN') : 'Không giới hạn'}
+                                                    </div>
                                                 </div>
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <div className="flex items-center gap-2 text-white">
-                                                    <Package className="w-4 h-4" />
-                                                    {getProductName(pp.productId)}
+                                                <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3">
+                                                    <div className="flex items-center gap-2 text-red-400 text-xs mb-1">
+                                                        <Clock className="w-4 h-4" />
+                                                        Kết thúc
+                                                    </div>
+                                                    <div className="text-white text-sm font-semibold">
+                                                        {promo.endDate ? new Date(promo.endDate).toLocaleDateString('vi-VN') : 'Không giới hạn'}
+                                                    </div>
                                                 </div>
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <div className="flex items-center gap-1 text-green-400 font-bold">
-                                                    <Percent className="w-4 h-4" />
-                                                    {pp.discountPercent}%
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <div className="flex items-center justify-center gap-2">
-                                                    <button
-                                                        onClick={() => handleEdit(pp)}
-                                                        className="p-2 bg-blue-600 hover:bg-blue-700 text-white rounded transition-colors"
-                                                        title="Sửa"
-                                                    >
-                                                        <Edit className="w-4 h-4" />
-                                                    </button>
-                                                    <button
-                                                        onClick={() => handleDelete(pp.id)}
-                                                        className="p-2 bg-red-600 hover:bg-red-700 text-white rounded transition-colors"
-                                                        title="Xóa"
-                                                    >
-                                                        <Trash2 className="w-4 h-4" />
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                    )}
-                </div>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                ) : (
+                    /* PRODUCTS TAB */
+                    <div className="overflow-x-auto">
+                        {filteredPromotionProducts.length === 0 ? (
+                            <div className="p-16 text-center">
+                                <Package className="w-20 h-20 text-gray-600 mx-auto mb-4" />
+                                <p className="text-gray-400 text-lg">Chưa có sản phẩm giảm giá nào</p>
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-6">
+                                {filteredPromotionProducts.map((pp, index) => (
+                                    <div
+                                        key={pp.id}
+                                        className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-xl overflow-hidden border-2 border-gray-700 hover:border-amber-500 transition-all hover:scale-105 hover:shadow-2xl"
+                                        style={{
+                                            animation: `fadeInUp 0.5s ease-out ${index * 0.05}s both`
+                                        }}
+                                    >
+                                        {/* Product Image */}
+                                        <div className="relative h-48 overflow-hidden bg-gray-700">
+                                            <img
+                                                src={getProductImage(pp.productId)}
+                                                alt={getProductName(pp.productId)}
+                                                className="w-full h-full object-cover"
+                                                onError={(e) => {
+                                                    e.target.src = 'https://via.placeholder.com/400';
+                                                }}
+                                            />
+                                            {/* Discount Badge */}
+                                            <div className="absolute top-3 right-3 bg-gradient-to-r from-red-500 to-pink-500 text-white px-3 py-2 rounded-xl font-black text-lg shadow-xl flex items-center gap-1">
+                                                <Percent className="w-4 h-4" />
+                                                -{pp.discountPercent}%
+                                            </div>
+                                        </div>
+
+                                        {/* Product Info */}
+                                        <div className="p-5">
+                                            <div className="flex items-center gap-2 text-amber-400 text-sm mb-2">
+                                                <Tag className="w-4 h-4" />
+                                                {getPromotionName(pp.promotionId)}
+                                            </div>
+                                            <h3 className="text-white font-bold text-lg mb-4">
+                                                {getProductName(pp.productId)}
+                                            </h3>
+
+                                            {/* Actions */}
+                                            <div className="flex gap-2">
+                                                <button
+                                                    onClick={() => handleEdit(pp)}
+                                                    className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg font-semibold flex items-center justify-center gap-2 transition-all"
+                                                >
+                                                    <Edit className="w-4 h-4" />
+                                                    Sửa
+                                                </button>
+                                                <button
+                                                    onClick={() => handleDelete(pp.id)}
+                                                    className="flex-1 bg-red-600 hover:bg-red-700 text-white py-2 rounded-lg font-semibold flex items-center justify-center gap-2 transition-all"
+                                                >
+                                                    <Trash2 className="w-4 h-4" />
+                                                    Xóa
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
 
-            {/* Modal */}
+            {/* Modal - Continuing in next message due to length */}
             {showModal && (
-                <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-                    <div className="bg-gray-800 rounded-lg max-w-md w-full max-h-[90vh] overflow-y-auto">
-                        <div className="p-6 border-b border-gray-700 flex items-center justify-between">
-                            <h2 className="text-2xl font-bold text-white">
-                                {editingItem ? 'Cập Nhật' : 'Thêm'} {activeTab === 'promotions' ? 'Khuyến Mãi' : 'Sản Phẩm'}
+                <div className="fixed inset-0 bg-black/90 backdrop-blur-sm flex items-center justify-center z-50 p-4 overflow-y-auto">
+                    <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl max-w-2xl w-full border-2 border-gray-700 shadow-2xl my-8">
+                        <div className="p-6 border-b-2 border-gray-700 flex items-center justify-between bg-gradient-to-r from-amber-900/20 to-orange-900/20">
+                            <h2 className="text-2xl font-black text-white flex items-center gap-3">
+                                <div className="bg-gradient-to-r from-amber-500 to-orange-500 p-2 rounded-lg">
+                                    {activeTab === 'promotions' ? <Gift className="w-6 h-6 text-white" /> : <Package className="w-6 h-6 text-white" />}
+                                </div>
+                                {editingItem ? 'Cập Nhật' : 'Thêm'} {activeTab === 'promotions' ? 'Khuyến Mãi' : 'Sản Phẩm Giảm Giá'}
                             </h2>
-                            <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-white">
+                            <button
+                                onClick={() => setShowModal(false)}
+                                className="text-gray-400 hover:text-white transition-colors hover:bg-red-500/20 p-2 rounded-lg"
+                            >
                                 <X className="w-6 h-6" />
                             </button>
                         </div>
 
                         {activeTab === 'promotions' ? (
-                            <form onSubmit={handleAddPromotion} className="p-6 space-y-4">
+                            /* PROMOTION FORM */
+                            <form onSubmit={handleAddPromotion} className="p-6 space-y-5">
                                 <div>
-                                    <label className="block text-white font-medium mb-2">Tên khuyến mãi *</label>
+                                    <label className="block text-white font-bold mb-2 flex items-center gap-2">
+                                        <Tag className="w-4 h-4 text-amber-400" />
+                                        Tên khuyến mãi *
+                                    </label>
                                     <input
                                         type="text"
                                         required
                                         value={formData.name}
                                         onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                        className="w-full bg-gray-900 text-white px-4 py-2 rounded border border-gray-700 focus:border-amber-500 outline-none"
+                                        className="w-full bg-gray-900 text-white px-4 py-3 rounded-xl border-2 border-gray-700 focus:border-amber-500 outline-none"
                                         placeholder="VD: Giảm giá mùa hè"
                                     />
                                 </div>
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
-                                        <label className="block text-white font-medium mb-2">Giảm % (0-100)</label>
+                                        <label className="block text-white font-bold mb-2 flex items-center gap-2">
+                                            <Percent className="w-4 h-4 text-green-400" />
+                                            Giảm % (0-100)
+                                        </label>
                                         <input
                                             type="number"
                                             step="0.01"
@@ -526,19 +631,21 @@ function AdminPromotions() {
                                             max="100"
                                             value={formData.discountPercentage}
                                             onChange={(e) => setFormData({ ...formData, discountPercentage: e.target.value })}
-                                            className="w-full bg-gray-900 text-white px-4 py-2 rounded border border-gray-700 focus:border-amber-500 outline-none"
+                                            className="w-full bg-gray-900 text-white px-4 py-3 rounded-xl border-2 border-gray-700 focus:border-green-500 outline-none"
                                             placeholder="10"
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-white font-medium mb-2">Giảm số tiền (đ)</label>
+                                        <label className="block text-white font-bold mb-2 flex items-center gap-2">
+                                            💰 Giảm số tiền (đ)
+                                        </label>
                                         <input
                                             type="number"
                                             step="1000"
                                             min="0"
                                             value={formData.discountAmount}
                                             onChange={(e) => setFormData({ ...formData, discountAmount: e.target.value })}
-                                            className="w-full bg-gray-900 text-white px-4 py-2 rounded border border-gray-700 focus:border-amber-500 outline-none"
+                                            className="w-full bg-gray-900 text-white px-4 py-3 rounded-xl border-2 border-gray-700 focus:border-amber-500 outline-none"
                                             placeholder="50000"
                                         />
                                     </div>
@@ -546,72 +653,94 @@ function AdminPromotions() {
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
-                                        <label className="block text-white font-medium mb-2">Ngày bắt đầu</label>
+                                        <label className="block text-white font-bold mb-2 flex items-center gap-2">
+                                            <Calendar className="w-4 h-4 text-blue-400" />
+                                            Ngày bắt đầu
+                                        </label>
                                         <input
                                             type="datetime-local"
                                             value={formData.startDate}
                                             onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
-                                            className="w-full bg-gray-900 text-white px-4 py-2 rounded border border-gray-700 focus:border-amber-500 outline-none"
+                                            className="w-full bg-gray-900 text-white px-4 py-3 rounded-xl border-2 border-gray-700 focus:border-blue-500 outline-none"
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-white font-medium mb-2">Ngày kết thúc</label>
+                                        <label className="block text-white font-bold mb-2 flex items-center gap-2">
+                                            <Clock className="w-4 h-4 text-red-400" />
+                                            Ngày kết thúc
+                                        </label>
                                         <input
                                             type="datetime-local"
                                             value={formData.endDate}
                                             onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
-                                            className="w-full bg-gray-900 text-white px-4 py-2 rounded border border-gray-700 focus:border-amber-500 outline-none"
+                                            className="w-full bg-gray-900 text-white px-4 py-3 rounded-xl border-2 border-gray-700 focus:border-red-500 outline-none"
                                         />
                                     </div>
                                 </div>
 
-                                <div className="flex items-center gap-2">
-                                    <input
-                                        type="checkbox"
-                                        id="isActive"
-                                        checked={formData.isActive}
-                                        onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-                                        className="w-5 h-5"
-                                    />
-                                    <label htmlFor="isActive" className="text-white">Kích hoạt ngay</label>
+                                <div className="bg-gray-900/50 border-2 border-gray-700 rounded-xl p-4">
+                                    <label className="flex items-center gap-3 cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            checked={formData.isActive}
+                                            onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
+                                            className="w-5 h-5 accent-green-500"
+                                        />
+                                        <span className="text-white font-bold flex items-center gap-2">
+                                            <Zap className="w-5 h-5 text-green-400" />
+                                            Kích hoạt ngay (Tự động áp dụng)
+                                        </span>
+                                    </label>
+                                    <p className="text-gray-400 text-sm mt-2 ml-8">
+                                        ✨ Sản phẩm được chọn sẽ tự động giảm giá theo thời gian đã đặt
+                                    </p>
                                 </div>
 
                                 <div className="flex gap-3 pt-4">
                                     <button
                                         type="button"
                                         onClick={() => setShowModal(false)}
-                                        className="flex-1 bg-gray-700 hover:bg-gray-600 text-white py-2 rounded font-medium transition-colors"
+                                        className="flex-1 bg-gray-700 hover:bg-gray-600 text-white py-3 rounded-xl font-bold transition-all"
                                     >
                                         Hủy
                                     </button>
                                     <button
                                         type="submit"
-                                        className="flex-1 bg-amber-600 hover:bg-amber-700 text-white py-2 rounded font-medium transition-colors"
+                                        className="flex-1 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white py-3 rounded-xl font-bold transition-all hover:scale-105 shadow-lg"
                                     >
-                                        {editingItem ? 'Cập nhật' : 'Tạo'}
+                                        {editingItem ? '✅ Cập nhật' : '✨ Tạo mới'}
                                     </button>
                                 </div>
                             </form>
                         ) : (
-                            <form onSubmit={handleAddPromotionProduct} className="p-6 space-y-4">
+                            /* PRODUCT FORM */
+                            <form onSubmit={handleAddPromotionProduct} className="p-6 space-y-5">
                                 <div>
-                                    <label className="block text-white font-medium mb-2">Chương trình khuyến mãi *</label>
+                                    <label className="block text-white font-bold mb-2 flex items-center gap-2">
+                                        <Gift className="w-4 h-4 text-amber-400" />
+                                        Chương trình khuyến mãi *
+                                    </label>
                                     <select
                                         required
                                         value={ppFormData.promotionId}
                                         onChange={(e) => setPpFormData({ ...ppFormData, promotionId: e.target.value })}
-                                        className="w-full bg-gray-900 text-white px-4 py-2 rounded border border-gray-700 focus:border-amber-500 outline-none"
+                                        className="w-full bg-gray-900 text-white px-4 py-3 rounded-xl border-2 border-gray-700 focus:border-amber-500 outline-none"
                                     >
-                                        <option value="">Chọn khuyến mãi</option>
+                                        <option value="">-- Chọn khuyến mãi --</option>
                                         {promotions.filter(p => p.isActive).map(p => (
-                                            <option key={p.id} value={p.id}>{p.name}</option>
+                                            <option key={p.id} value={p.id}>
+                                                {p.name} ({p.discountPercentage ? `${p.discountPercentage}%` : `${p.discountAmount}đ`})
+                                            </option>
                                         ))}
                                     </select>
                                 </div>
 
-                                {/* 🔥 AUTOCOMPLETE PRODUCT SELECTOR */}
+                                {/* AUTOCOMPLETE PRODUCT SELECTOR */}
                                 <div ref={productDropdownRef}>
-                                    <label className="block text-white font-medium mb-2">Sản phẩm *</label>
+                                    <label className="block text-white font-bold mb-2 flex items-center gap-2">
+                                        <Package className="w-4 h-4 text-blue-400" />
+                                        Sản phẩm *
+                                    </label>
                                     <div className="relative">
                                         <input
                                             type="text"
@@ -623,41 +752,42 @@ function AdminPromotions() {
                                                 setPpFormData({ ...ppFormData, productId: '' });
                                             }}
                                             onFocus={() => setShowProductDropdown(true)}
-                                            className="w-full bg-gray-900 text-white px-4 py-2 pr-10 rounded border border-gray-700 focus:border-amber-500 outline-none"
+                                            className="w-full bg-gray-900 text-white px-4 py-3 pr-10 rounded-xl border-2 border-gray-700 focus:border-blue-500 outline-none"
                                             placeholder="Tìm và chọn sản phẩm..."
                                         />
-                                        <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+                                        <ChevronDown className="absolute right-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
 
-                                        {/* Dropdown danh sách sản phẩm */}
+                                        {/* Dropdown */}
                                         {showProductDropdown && (
-                                            <div className="absolute z-10 w-full mt-1 bg-gray-900 border border-gray-700 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+                                            <div className="absolute z-50 w-full mt-2 bg-gray-900 border-2 border-gray-700 rounded-xl shadow-2xl max-h-72 overflow-y-auto">
                                                 {filteredProductsForDropdown.length > 0 ? (
                                                     filteredProductsForDropdown.map((product) => (
                                                         <div
                                                             key={product.id}
                                                             onClick={() => handleSelectProduct(product)}
-                                                            className="px-4 py-3 hover:bg-gray-700 cursor-pointer transition-colors border-b border-gray-800 last:border-0"
+                                                            className="px-4 py-3 hover:bg-gray-700 cursor-pointer transition-all border-b border-gray-800 last:border-0"
                                                         >
                                                             <div className="flex items-center gap-3">
                                                                 <img
                                                                     src={product.imageUrl || 'https://via.placeholder.com/50'}
                                                                     alt={product.name}
-                                                                    className="w-10 h-10 object-cover rounded"
+                                                                    className="w-12 h-12 object-cover rounded-lg border border-gray-700"
                                                                 />
                                                                 <div className="flex-1">
-                                                                    <div className="text-white font-medium">{product.name}</div>
-                                                                    <div className="text-amber-500 text-sm">
+                                                                    <div className="text-white font-semibold">{product.name}</div>
+                                                                    <div className="text-amber-400 text-sm font-bold">
                                                                         {product.price.toLocaleString('vi-VN')}đ
                                                                     </div>
                                                                 </div>
-                                                                <div className="text-gray-400 text-xs">
+                                                                <div className="text-gray-400 text-xs bg-gray-800 px-2 py-1 rounded">
                                                                     {product.category?.name}
                                                                 </div>
                                                             </div>
                                                         </div>
                                                     ))
                                                 ) : (
-                                                    <div className="px-4 py-3 text-gray-400 text-center">
+                                                    <div className="px-4 py-8 text-gray-400 text-center">
+                                                        <Package className="w-12 h-12 mx-auto mb-2 text-gray-600" />
                                                         Không tìm thấy sản phẩm
                                                     </div>
                                                 )}
@@ -667,7 +797,10 @@ function AdminPromotions() {
                                 </div>
 
                                 <div>
-                                    <label className="block text-white font-medium mb-2">Giảm giá (%) *</label>
+                                    <label className="block text-white font-bold mb-2 flex items-center gap-2">
+                                        <Percent className="w-4 h-4 text-green-400" />
+                                        Giảm giá (%) *
+                                    </label>
                                     <input
                                         type="number"
                                         required
@@ -676,24 +809,27 @@ function AdminPromotions() {
                                         max="100"
                                         value={ppFormData.discountPercent}
                                         onChange={(e) => setPpFormData({ ...ppFormData, discountPercent: e.target.value })}
-                                        className="w-full bg-gray-900 text-white px-4 py-2 rounded border border-gray-700 focus:border-amber-500 outline-none"
+                                        className="w-full bg-gray-900 text-white px-4 py-3 rounded-xl border-2 border-gray-700 focus:border-green-500 outline-none"
                                         placeholder="10"
                                     />
+                                    <p className="text-gray-400 text-sm mt-2">
+                                        💡 Giá sản phẩm sẽ tự động giảm theo % này
+                                    </p>
                                 </div>
 
                                 <div className="flex gap-3 pt-4">
                                     <button
                                         type="button"
                                         onClick={() => setShowModal(false)}
-                                        className="flex-1 bg-gray-700 hover:bg-gray-600 text-white py-2 rounded font-medium transition-colors"
+                                        className="flex-1 bg-gray-700 hover:bg-gray-600 text-white py-3 rounded-xl font-bold transition-all"
                                     >
                                         Hủy
                                     </button>
                                     <button
                                         type="submit"
-                                        className="flex-1 bg-amber-600 hover:bg-amber-700 text-white py-2 rounded font-medium transition-colors"
+                                        className="flex-1 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white py-3 rounded-xl font-bold transition-all hover:scale-105 shadow-lg"
                                     >
-                                        {editingItem ? 'Cập nhật' : 'Thêm'}
+                                        {editingItem ? '✅ Cập nhật' : '✨ Thêm'}
                                     </button>
                                 </div>
                             </form>
@@ -701,6 +837,19 @@ function AdminPromotions() {
                     </div>
                 </div>
             )}
+
+            <style>{`
+                @keyframes fadeInUp {
+                    from {
+                        opacity: 0;
+                        transform: translateY(20px);
+                    }
+                    to {
+                        opacity: 1;
+                        transform: translateY(0);
+                    }
+                }
+            `}</style>
         </div>
     );
 }

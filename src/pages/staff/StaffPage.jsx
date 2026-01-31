@@ -455,7 +455,7 @@ function StaffPage() {
         // VietQR chung cho các ngân hàng
         const bank = "TPBANK";
         const account = "0328778198"; // Thay bằng số tài khoản thật
-        const accountName = "COFFEE BLEND";
+        const accountName = "FOOD AND DRINK";
         return `https://img.vietqr.io/image/${bank}-${account}-compact.png?amount=${amount}&addInfo=${method}_Order_${orderId}&accountName=${encodeURIComponent(accountName)}`;
     };
 
@@ -929,7 +929,7 @@ function StaffPage() {
 </head>
 <body>
     <div class="header">
-        <h1>☕ COFFEE BLEND</h1>
+        <h1>☕ FOOD AND DRINK</h1>
         <h2>HÓA ĐƠN THANH TOÁN</h2>
     </div>
 
@@ -1014,8 +1014,8 @@ function StaffPage() {
 
     <div class="footer">
         <p style="font-size: 18px; font-weight: bold; color: #d97706;">Cảm ơn quý khách! Hẹn gặp lại! 🙏</p>
-        <p style="font-size: 14px; margin-top: 10px;">COFFEE BLEND - Dịch vụ chuyên nghiệp, chất lượng</p>
-        <p style="font-size: 12px; color: #999;">Hotline: 1900 xxxx | Email: contact@coffeeblend.vn</p>
+        <p style="font-size: 14px; margin-top: 10px;">FOOD AND DRINK - Dịch vụ chuyên nghiệp, chất lượng</p>
+        <p style="font-size: 12px; color: #999;">Hotline: 0328778198 | Email: ngovantai291@gmail.com</p>
     </div>
 
     <div class="no-print" style="margin-top: 40px; text-align: center; padding: 20px; background: #f3f4f6; border-radius: 10px;">
@@ -1137,7 +1137,7 @@ function StaffPage() {
             <div className="flex-1 p-6 overflow-y-auto h-screen">
                 <div className="bg-gradient-to-r from-gray-800 to-gray-900 rounded-2xl p-6 mb-6 flex items-center justify-between shadow-2xl border border-gray-700">
                     <div>
-                        <h1 className="text-3xl font-bold text-white">☕ POS Coffee Blend</h1>
+                        <h1 className="text-3xl font-bold text-white">☕ POS FOOD AND DRINK</h1>
                         {user?.username && (
                             <p className="text-gray-400 text-sm mt-1 flex items-center gap-2">
                                 <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
@@ -1147,6 +1147,15 @@ function StaffPage() {
                     </div>
                     {getToken() && (
                         <div className="flex items-center gap-4">
+                            <button
+                                onClick={() => navigate('/staff/tables')}
+                                className="flex items-center gap-2 bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white px-5 py-2.5 rounded-xl transition-all duration-300 shadow-lg hover:shadow-purple-500/20"
+                            >
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                </svg>
+                                <span className="font-semibold">Quản lý bàn</span>
+                            </button>
                             <button
                                 onClick={() => {
                                     setShowBillsModal(true);
@@ -1301,10 +1310,26 @@ function StaffPage() {
                     </div>
 
                     <div className="mb-4">
-                        <h2 className="text-white font-bold mb-4 text-xl flex items-center gap-2">
-                            <ShoppingCart className="w-6 h-6" />
-                            Đơn hàng ({cart.length})
-                        </h2>
+                        <div className="flex justify-between items-center mb-4">
+                            <h2 className="text-white font-bold text-xl flex items-center gap-2">
+                                <ShoppingCart className="w-6 h-6" />
+                                Đơn hàng ({cart.length})
+                            </h2>
+                            {cart.length > 0 && (
+                                <button
+                                    onClick={() => {
+                                        if (window.confirm(`Xóa tất cả ${cart.length} món trong giỏ hàng?`)) {
+                                            clearCart();
+                                            showNotification("Đã xóa tất cả món khỏi giỏ hàng", "success");
+                                        }
+                                    }}
+                                    className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded-lg text-sm font-semibold transition-colors shadow-lg"
+                                >
+                                    <Trash2 className="w-4 h-4" />
+                                    Xóa tất cả
+                                </button>
+                            )}
+                        </div>
 
                         {cart.length === 0 ? (
                             <div className="text-center py-12 bg-gradient-to-br from-gray-700/50 to-gray-800/50 rounded-2xl border border-gray-700">
